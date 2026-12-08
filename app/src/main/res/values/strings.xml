@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">BASEL Arabic</string>
+    <string name="developer_name_ar">باسل الشرعاوي</string>
+    <string name="developer_name_en">BASEL AL-SHARAWI</string>
+    <string name="brand_name">BASEL</string>
+    <string name="error_sign_in_cancelled">تم إلغاء تسجيل الدخول</string>
+</resources>

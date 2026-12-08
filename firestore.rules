@@ -1,0 +1,330 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Bootstrapped owner identity (zero DB reads; verified email required)
+    function isBootstrappedOwner() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'Baselyahya1991@gmail.com';
+    }
+
+    // Admin check for single-document get/create/update/delete (never called in allow list)
+    function isAdmin() {
+      return isBootstrappedOwner() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidAdminMember(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.role in ['USER', 'ADMIN'] &&
+             data.blocked is bool &&
+             (!('deviceModel' in data) || (data.deviceModel is string && data.deviceModel.size() <= 100)) &&
+             (!('androidVersion' in data) || (data.androidVersion is string && data.androidVersion.size() <= 40)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidThemePackage(data) {
+      return data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 120 &&
+             data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120 &&
+             data.descriptionAr is string && data.descriptionAr.size() >= 1 && data.descriptionAr.size() <= 1200 &&
+             data.descriptionEn is string && data.descriptionEn.size() >= 1 && data.descriptionEn.size() <= 1200 &&
+             data.category in ['FULL_ARABIC', 'ARABIC_LIGHT', 'ARABIC_DARK', 'PREMIUM', 'CLASSIC_SAMSUNG', 'NEW_RELEASES'] &&
+             data.version is string && data.version.size() >= 1 && data.version.size() <= 30 &&
+             (data.sizeMb is number && data.sizeMb > 0 && data.sizeMb <= 500) &&
+             (data.minAndroidVersion is int && data.minAndroidVersion >= 11 && data.minAndroidVersion <= 16) &&
+             (data.maxAndroidVersion is int && data.maxAndroidVersion >= data.minAndroidVersion && data.maxAndroidVersion <= 16) &&
+             data.supportedOneUi is string && data.supportedOneUi.size() >= 1 && data.supportedOneUi.size() <= 100 &&
+             data.supportedFamilies is list && data.supportedFamilies.size() >= 1 && data.supportedFamilies.size() <= 10 &&
+             (data.supportedFamilies[0] is string) &&
+             data.previewKey is string && data.previewKey.size() >= 1 && data.previewKey.size() <= 80 &&
+             (!('previewImageUrl' in data) || (data.previewImageUrl is string && data.previewImageUrl.size() <= 500)) &&
+             data.primaryHex is string && data.primaryHex.size() >= 4 && data.primaryHex.size() <= 12 &&
+             data.accentHex is string && data.accentHex.size() >= 4 && data.accentHex.size() <= 12 &&
+             data.surfaceHex is string && data.surfaceHex.size() >= 4 && data.surfaceHex.size() <= 12 &&
+             (!('packageUrl' in data) || (data.packageUrl is string && data.packageUrl.size() <= 500)) &&
+             (!('galaxyStoreUrl' in data) || (data.galaxyStoreUrl is string && data.galaxyStoreUrl.size() <= 500)) &&
+             (!('packageSha256' in data) || (data.packageSha256 is string && data.packageSha256.size() <= 64)) &&
+             data.packageFormat in ['SAMSUNG_THEME_PROJECT', 'APK_ICON_PACK', 'LOCALE_GUIDE'] &&
+             data.distributionStatus in ['VERIFIED_PACKAGE', 'GALAXY_STORE_PENDING', 'LOCAL_STUDIO_PROJECT'] &&
+             data.featured is bool &&
+             data.published is bool &&
+             (data.downloadCount is int && data.downloadCount >= 0) &&
+             data.developerName is string && data.developerName.size() >= 1 && data.developerName.size() <= 100 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDeviceEntry(data) {
+      return data.family in ['S', 'A', 'Note', 'M', 'Z', 'Other'] &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 100 &&
+             data.modelCode is string && data.modelCode.size() >= 1 && data.modelCode.size() <= 60 &&
+             (data.minAndroidVersion is int && data.minAndroidVersion >= 11 && data.minAndroidVersion <= 16) &&
+             (data.maxAndroidVersion is int && data.maxAndroidVersion >= data.minAndroidVersion && data.maxAndroidVersion <= 16) &&
+             data.supportedOneUi is string && data.supportedOneUi.size() >= 1 && data.supportedOneUi.size() <= 80 &&
+             data.screenResolution is string && data.screenResolution.size() >= 1 && data.screenResolution.size() <= 60 &&
+             data.compatibilityStatus in ['VERIFIED', 'PARTIAL', 'NEEDS_ADB_LOCALE', 'UNSUPPORTED'] &&
+             data.localizationMethod in ['GALAXY_THEMES_PLUS_LOCALE', 'ADB_WIRELESS_LOCALE', 'SAMSUNG_SETTINGS_LOCALE', 'VISUAL_THEME_ONLY'] &&
+             data.notesAr is string && data.notesAr.size() >= 1 && data.notesAr.size() <= 500 &&
+             data.notesEn is string && data.notesEn.size() >= 1 && data.notesEn.size() <= 500 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDownloadRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.themeId is string && data.themeId.size() >= 1 && data.themeId.size() <= 128 &&
+             data.themeTitle is string && data.themeTitle.size() >= 1 && data.themeTitle.size() <= 120 &&
+             data.version is string && data.version.size() >= 1 && data.version.size() <= 30 &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160 &&
+             (data.sizeBytes is int && data.sizeBytes >= 0) &&
+             (data.downloadedBytes is int && data.downloadedBytes >= 0) &&
+             (!('sha256Expected' in data) || (data.sha256Expected is string && data.sha256Expected.size() <= 64)) &&
+             (!('sha256Actual' in data) || (data.sha256Actual is string && data.sha256Actual.size() <= 64)) &&
+             data.verified is bool &&
+             data.status in ['QUEUED', 'DOWNLOADING', 'COMPLETED', 'FAILED', 'VERIFIED'] &&
+             (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 400)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 140 &&
+             data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+             data.bodyAr is string && data.bodyAr.size() >= 1 && data.bodyAr.size() <= 1000 &&
+             data.bodyEn is string && data.bodyEn.size() >= 1 && data.bodyEn.size() <= 1000 &&
+             data.priority in ['NORMAL', 'IMPORTANT', 'UPDATE'] &&
+             data.active is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBrandConfig(data) {
+      return data.developerNameAr is string && data.developerNameAr.size() >= 1 && data.developerNameAr.size() <= 100 &&
+             data.developerNameEn is string && data.developerNameEn.size() >= 1 && data.developerNameEn.size() <= 100 &&
+             data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 40 &&
+             data.brandingBanner is string && data.brandingBanner.size() >= 1 && data.brandingBanner.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 3 && data.phoneNumber.size() <= 40 &&
+             data.supportEmail is string && data.supportEmail.size() >= 3 && data.supportEmail.size() <= 140 &&
+             (!('telegramUrl' in data) || (data.telegramUrl is string && data.telegramUrl.size() <= 300)) &&
+             (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 300)) &&
+             (!('xUrl' in data) || (data.xUrl is string && data.xUrl.size() <= 300)) &&
+             (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 300)) &&
+             (!('supportNotesAr' in data) || (data.supportNotesAr is string && data.supportNotesAr.size() <= 600)) &&
+             (!('supportNotesEn' in data) || (data.supportNotesEn is string && data.supportNotesEn.size() <= 600)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isBootstrappedOwner());
+      allow list: if isBootstrappedOwner();
+      allow create: if isBootstrappedOwner() &&
+                       isValidId(adminId) &&
+                       incoming().uid == adminId &&
+                       incoming().grantedBy == request.auth.uid &&
+                       incoming().keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+                       isValidAdminMember(incoming());
+      allow update: if false;
+      allow delete: if isBootstrappedOwner() && isValidId(adminId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isBootstrappedOwner();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == 'USER' &&
+                       incoming().blocked == false &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'blocked', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'blocked', 'deviceModel', 'androidVersion', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'blocked', 'displayName', 'deviceModel', 'androidVersion', 'updatedAt'])) ||
+                         (request.auth.uid == userId &&
+                          incoming().role == existing().role &&
+                          incoming().blocked == existing().blocked &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'deviceModel', 'androidVersion', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+
+      match /downloads/{downloadId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(downloadId) && (request.auth.uid == userId || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isBootstrappedOwner());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(downloadId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'themeId', 'themeTitle', 'version', 'fileName', 'sizeBytes', 'downloadedBytes', 'verified', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'themeId', 'themeTitle', 'version', 'fileName', 'sizeBytes', 'downloadedBytes', 'sha256Expected', 'sha256Actual', 'verified', 'status', 'errorMessage', 'createdAt', 'updatedAt']) &&
+                         isValidDownloadRecord(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(downloadId) &&
+                         request.auth.uid == userId &&
+                         isValidDownloadRecord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['downloadedBytes', 'sha256Actual', 'verified', 'status', 'errorMessage', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(downloadId) && (request.auth.uid == userId || isAdmin());
+      }
+    }
+
+    match /themes/{themeId} {
+      allow get: if isSignedIn() && isValidId(themeId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isBootstrappedOwner());
+
+      allow create: if isAdmin() &&
+                       isValidId(themeId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['titleAr', 'titleEn', 'descriptionAr', 'descriptionEn', 'category', 'version', 'sizeMb', 'minAndroidVersion', 'maxAndroidVersion', 'supportedOneUi', 'supportedFamilies', 'previewKey', 'primaryHex', 'accentHex', 'surfaceHex', 'packageFormat', 'distributionStatus', 'featured', 'published', 'downloadCount', 'developerName', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['titleAr', 'titleEn', 'descriptionAr', 'descriptionEn', 'category', 'version', 'sizeMb', 'minAndroidVersion', 'maxAndroidVersion', 'supportedOneUi', 'supportedFamilies', 'previewKey', 'previewImageUrl', 'primaryHex', 'accentHex', 'surfaceHex', 'packageUrl', 'galaxyStoreUrl', 'packageSha256', 'packageFormat', 'distributionStatus', 'featured', 'published', 'downloadCount', 'developerName', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidThemePackage(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(themeId) &&
+                       isValidThemePackage(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+                           'titleAr', 'titleEn', 'descriptionAr', 'descriptionEn', 'category',
+                           'version', 'sizeMb', 'minAndroidVersion', 'maxAndroidVersion',
+                           'supportedOneUi', 'supportedFamilies', 'previewKey', 'previewImageUrl',
+                           'primaryHex', 'accentHex', 'surfaceHex', 'packageUrl', 'galaxyStoreUrl',
+                           'packageSha256', 'packageFormat', 'distributionStatus', 'featured',
+                           'published', 'downloadCount', 'developerName', 'updatedAt'
+                         ])) ||
+                         (existing().published == true &&
+                          incoming().downloadCount == existing().downloadCount + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(themeId);
+    }
+
+    match /devices/{deviceId} {
+      allow get: if isSignedIn() && isValidId(deviceId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isBootstrappedOwner());
+
+      allow create: if isAdmin() &&
+                       isValidId(deviceId) &&
+                       incoming().keys().hasAll(['family', 'modelName', 'modelCode', 'minAndroidVersion', 'maxAndroidVersion', 'supportedOneUi', 'screenResolution', 'compatibilityStatus', 'localizationMethod', 'notesAr', 'notesEn', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['family', 'modelName', 'modelCode', 'minAndroidVersion', 'maxAndroidVersion', 'supportedOneUi', 'screenResolution', 'compatibilityStatus', 'localizationMethod', 'notesAr', 'notesEn', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidDeviceEntry(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(deviceId) &&
+                       isValidDeviceEntry(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'family', 'modelName', 'modelCode', 'minAndroidVersion', 'maxAndroidVersion',
+                         'supportedOneUi', 'screenResolution', 'compatibilityStatus', 'localizationMethod',
+                         'notesAr', 'notesEn', 'active', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(deviceId);
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isBootstrappedOwner());
+
+      allow create: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['titleAr', 'titleEn', 'bodyAr', 'bodyEn', 'priority', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['titleAr', 'titleEn', 'bodyAr', 'bodyEn', 'priority', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidAnnouncement(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['titleAr', 'titleEn', 'bodyAr', 'bodyEn', 'priority', 'active', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isBootstrappedOwner();
+
+      allow create: if isAdmin() &&
+                       isValidId(configId) &&
+                       incoming().keys().hasAll(['developerNameAr', 'developerNameEn', 'brandName', 'brandingBanner', 'phoneNumber', 'supportEmail', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['developerNameAr', 'developerNameEn', 'brandName', 'brandingBanner', 'phoneNumber', 'supportEmail', 'telegramUrl', 'youtubeUrl', 'xUrl', 'websiteUrl', 'supportNotesAr', 'supportNotesEn', 'updatedAt']) &&
+                       isValidBrandConfig(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(configId) &&
+                       isValidBrandConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'developerNameAr', 'developerNameEn', 'brandName', 'brandingBanner',
+                         'phoneNumber', 'supportEmail', 'telegramUrl', 'youtubeUrl', 'xUrl',
+                         'websiteUrl', 'supportNotesAr', 'supportNotesEn', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}

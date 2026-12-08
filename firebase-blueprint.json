@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized administrator registry entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the administrator" },
+        "email": { "type": "string", "description": "Verified email address" },
+        "grantedBy": { "type": "string", "description": "UID of owner who granted access" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user account and device summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "email": { "type": "string", "description": "Google account email" },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"], "description": "Access role" },
+        "blocked": { "type": "boolean", "description": "Whether account is blocked" },
+        "deviceModel": { "type": "string", "description": "Detected Samsung/Android model" },
+        "androidVersion": { "type": "string", "description": "Detected Android OS version" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "role", "blocked", "createdAt", "updatedAt"]
+    },
+    "ThemePackage": {
+      "title": "ThemePackage",
+      "description": "Samsung Arabic localization theme package metadata and verification checksum.",
+      "type": "object",
+      "properties": {
+        "titleAr": { "type": "string", "description": "Arabic theme title" },
+        "titleEn": { "type": "string", "description": "English theme title" },
+        "descriptionAr": { "type": "string", "description": "Arabic description" },
+        "descriptionEn": { "type": "string", "description": "English description" },
+        "category": {
+          "type": "string",
+          "enum": ["FULL_ARABIC", "ARABIC_LIGHT", "ARABIC_DARK", "PREMIUM", "CLASSIC_SAMSUNG", "NEW_RELEASES"]
+        },
+        "version": { "type": "string" },
+        "sizeMb": { "type": "number" },
+        "minAndroidVersion": { "type": "integer" },
+        "maxAndroidVersion": { "type": "integer" },
+        "supportedOneUi": { "type": "string" },
+        "supportedFamilies": { "type": "array" },
+        "previewKey": { "type": "string" },
+        "previewImageUrl": { "type": "string" },
+        "primaryHex": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "surfaceHex": { "type": "string" },
+        "packageUrl": { "type": "string" },
+        "galaxyStoreUrl": { "type": "string" },
+        "packageSha256": { "type": "string" },
+        "packageFormat": { "type": "string", "enum": ["SAMSUNG_THEME_PROJECT", "APK_ICON_PACK", "LOCALE_GUIDE"] },
+        "distributionStatus": { "type": "string", "enum": ["VERIFIED_PACKAGE", "GALAXY_STORE_PENDING", "LOCAL_STUDIO_PROJECT"] },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "downloadCount": { "type": "integer" },
+        "developerName": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "titleAr", "titleEn", "descriptionAr", "descriptionEn", "category",
+        "version", "sizeMb", "minAndroidVersion", "maxAndroidVersion",
+        "supportedOneUi", "supportedFamilies", "previewKey", "primaryHex",
+        "accentHex", "surfaceHex", "packageFormat", "distributionStatus",
+        "featured", "published", "downloadCount", "developerName",
+        "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "DeviceEntry": {
+      "title": "DeviceEntry",
+      "description": "Verified Samsung Galaxy device compatibility record.",
+      "type": "object",
+      "properties": {
+        "family": { "type": "string", "enum": ["S", "A", "Note", "M", "Z", "Other"] },
+        "modelName": { "type": "string" },
+        "modelCode": { "type": "string" },
+        "minAndroidVersion": { "type": "integer" },
+        "maxAndroidVersion": { "type": "integer" },
+        "supportedOneUi": { "type": "string" },
+        "screenResolution": { "type": "string" },
+        "compatibilityStatus": { "type": "string", "enum": ["VERIFIED", "PARTIAL", "NEEDS_ADB_LOCALE", "UNSUPPORTED"] },
+        "localizationMethod": { "type": "string", "enum": ["GALAXY_THEMES_PLUS_LOCALE", "ADB_WIRELESS_LOCALE", "SAMSUNG_SETTINGS_LOCALE", "VISUAL_THEME_ONLY"] },
+        "notesAr": { "type": "string" },
+        "notesEn": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "family", "modelName", "modelCode", "minAndroidVersion", "maxAndroidVersion",
+        "supportedOneUi", "screenResolution", "compatibilityStatus", "localizationMethod",
+        "notesAr", "notesEn", "active", "createdAt", "updatedAt"
+      ]
+    },
+    "DownloadRecord": {
+      "title": "DownloadRecord",
+      "description": "User-scoped download history and SHA-256 verification status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "themeId": { "type": "string" },
+        "themeTitle": { "type": "string" },
+        "version": { "type": "string" },
+        "fileName": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "downloadedBytes": { "type": "integer" },
+        "sha256Expected": { "type": "string" },
+        "sha256Actual": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["QUEUED", "DOWNLOADING", "COMPLETED", "FAILED", "VERIFIED"] },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "themeId", "themeTitle", "version", "fileName",
+        "sizeBytes", "downloadedBytes", "verified", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Platform announcement published by the owner.",
+      "type": "object",
+      "properties": {
+        "titleAr": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "bodyAr": { "type": "string" },
+        "bodyEn": { "type": "string" },
+        "priority": { "type": "string", "enum": ["NORMAL", "IMPORTANT", "UPDATE"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleAr", "titleEn", "bodyAr", "bodyEn", "priority", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "BrandConfig": {
+      "title": "BrandConfig",
+      "description": "Official developer branding and contact settings managed by the owner.",
+      "type": "object",
+      "properties": {
+        "developerNameAr": { "type": "string" },
+        "developerNameEn": { "type": "string" },
+        "brandName": { "type": "string" },
+        "brandingBanner": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "supportEmail": { "type": "string" },
+        "telegramUrl": { "type": "string" },
+        "youtubeUrl": { "type": "string" },
+        "xUrl": { "type": "string" },
+        "websiteUrl": { "type": "string" },
+        "supportNotesAr": { "type": "string" },
+        "supportNotesEn": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "developerNameAr", "developerNameEn", "brandName", "brandingBanner",
+        "phoneNumber", "supportEmail", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Owner-managed administrator registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profiles and role records."
+    },
+    "/users/{userId}/downloads/{downloadId}": {
+      "schema": { "$ref": "#/entities/DownloadRecord" },
+      "description": "Per-user download and SHA-256 verification records."
+    },
+    "/themes/{themeId}": {
+      "schema": { "$ref": "#/entities/ThemePackage" },
+      "description": "Official BASEL Arabic theme catalog."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceEntry" },
+      "description": "Verified Samsung Galaxy device compatibility database."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Owner announcements and release alerts."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/BrandConfig" },
+      "description": "Editable developer branding and contact configuration."
+    }
+  }
+}
